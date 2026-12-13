@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Account Viewer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font-family: system-ui, sans-serif; background: #14161a; color: #eee; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; text-align: center; }
+  h2 { margin: 0; font-size: 1.15rem; }
+  form, .tools { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  input:not([type=radio]) { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #333; background: #1e2127; color: #eee; }
+  button { padding: 10px 16px; font-size: 15px; border: 0; border-radius: 10px; background: #4f7cff; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 14px; background: #1e2127; color: #eee; text-align: left; }
+  .pic { width: 52px; height: 52px; flex: none; border-radius: 12px; background: #333; display: grid; place-items: center; font-size: 1.4rem; object-fit: cover; }
+  .name.big { font-size: 1.25rem; }
+  .name { font-weight: 600; word-break: break-word; }
+  .badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 99px; font-size: .72rem; font-weight: 600; }
+  .chesscom { background: #2f5d34; }
+  .lichess { background: #5a4630; }
+  .muted { color: #999; font-size: .85rem; margin: 6px 0; }
+  details { background: #1e2127; border-radius: 10px; padding: 0 12px; margin-bottom: 8px; }
+  details details { background: #262a32; }
+  details details details { background: #2e333c; }
+  summary { padding: 10px 0; cursor: pointer; font-weight: 600; word-break: break-word; }
+  .row { display: flex; gap: 12px; padding: 5px 0; border-top: 1px solid #ffffff14; font-size: .9rem; }
+  .key { flex: 0 0 38%; color: #aaa; word-break: break-word; }
+  .val { flex: 1; min-width: 0; word-break: break-word; white-space: pre-wrap; }
+  a { color: #7ea0ff; }
+  [hidden] { display: none !important; }
+  .ttl { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #c62828; color: #fff; font-size: .8em; font-weight: 700; vertical-align: 1px; }
+  #gear { position: absolute; top: 12px; right: 12px; width: 42px; height: 42px; padding: 0; font-size: 1.3rem; background: #1e2127; }
+  #settings { position: absolute; top: 60px; right: 12px; z-index: 5; width: 210px; padding: 12px; border-radius: 12px; background: #262a32; border: 1px solid #444; }
+  #settings label { display: flex; gap: 8px; padding: 8px 0; cursor: pointer; }
+  .panel { background: #1e2127; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .hero { display: flex; gap: 14px; flex-wrap: wrap; }
+  .hero .pic { width: 112px; height: 112px; font-size: 3rem; border-radius: 8px; }
+  .hero-info { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+  .facts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }
+  .fact b, .tile b { display: block; font-size: 1.05rem; }
+  .fact span, .tile span { color: #999; font-size: .78rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .tile { background: #1e2127; border-radius: 10px; padding: 10px; text-align: center; }
+  .tabs { display: flex; overflow-x: auto; margin-bottom: 12px; border-bottom: 1px solid #333; }
+  .tabs button { background: none; border-radius: 0; color: #999; border-bottom: 3px solid transparent; white-space: nowrap; }
+  .tabs button.on { color: #fff; border-bottom-color: #4f7cff; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #ffffff14; font-size: .9rem; }
+  .item:first-of-type { border-top: 0; }
+  .item > .grow { flex: 1; min-width: 0; word-break: break-word; }
+  .item img { width: 36px; height: 36px; border-radius: 6px; }
+  .res { flex: 0 0 42px; text-align: center; border-radius: 6px; padding: 3px 0; font-weight: 700; font-size: .75rem; background: #555; }
+  .res.win { background: #2e7d32; } .res.loss { background: #8d3b3b; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 8px 0 4px; background: #333; }
+  .bar i:nth-child(1) { background: #43a047; } .bar i:nth-child(2) { background: #888; } .bar i:nth-child(3) { background: #e05252; }
+  svg.spark { width: 100%; height: 60px; margin-top: 8px; }
+  h3 { margin: 0 0 8px; font-size: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <button id="gear" type="button" aria-label="Settings" aria-expanded="false">&#9881;</button>
+  <div id="settings" hidden>
+    <h3>Profile layout</h3>
+    <label><input type="radio" name="view" value="profile"> Profile view</label>
+    <label><input type="radio" name="view" value="data"> Data view</label>
+  </div>
+  <h1>Chess Account Viewer</h1>
+  <form id="form">
+    <input id="user" placeholder="Search a username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <button>Search</button>
+  </form>
+  <div id="status" class="muted" aria-live="polite"></div>
+  <div id="results"></div>
+  <div id="detail" hidden></div>
+</main>
+
+<script>
+const CC = "https://api.chess.com/pub";
+const LI = "https://lichess.org";
+const $ = id => document.getElementById(id);
+const enc = encodeURIComponent;
+
+// One request at a time per site, as both APIs ask.
+const queues = {};
+const cache = new Map();
+function get(url, type = "application/json") {
+  const key = type + " " + url;
+  if (!cache.has(key)) {
+    const request = request_(url, type);
+    cache.set(key, request);
+    request.catch(() => cache.delete(key));
+  }
+  return cache.get(key);
+}
+
+function request_(url, type) {
+  const host = new URL(url).host;
+  const run = async () => {
+    const res = await fetch(url, { headers: { Accept: type } });
+    if (res.status === 429) throw new Error("Rate limited, wait a minute and retry");
+    if (res.status === 404) throw new Error("Not found");
+    if (!res.ok) throw new Error("Error " + res.status);
+    const text = await res.text();
+    if (type === "application/x-ndjson") return text.split("\n").filter(Boolean).map(line => JSON.parse(line));
+    return text ? JSON.parse(text) : null;
+  };
+  const next = (queues[host] || Promise.resolve()).then(run, run);
+  queues[host] = next.catch(() => {});
+  return next;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function nameNode(title, name, className = "name") {
+  const node = el("div", className);
+  if (title) node.append(el("span", "ttl", title));
+  node.append(name);
+  return node;
+}
+
+/* ---------- Search ---------- */
+
+const clean = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+function score(query, name) {
+  if (query.toLowerCase() === name.toLowerCase()) return 100;
+  const a = clean(query), b = clean(name);
+  let s = (1 - distance(a, b) / Math.max(a.length, b.length, 1)) * 70;
+  if (b.startsWith(a)) s += 25;
+  else if (b.includes(a)) s += 15;
+  return Math.min(s, 99);
+}
+
+async function searchLichess(query) {
+  const term = query.replace(/[^\w-]/g, "");
+  if (term.length < 3) {
+    const u = await get(LI + "/api/user/" + enc(term));
+    return [{ site: "lichess", name: u.username, title: u.title }];
+  }
+  const found = new Map();
+  // Autocomplete matches prefixes, so shorten the term to catch typos near the end.
+  for (const t of [term, term.slice(0, -1), term.slice(0, -2)]) {
+    if (t.length < 3) break;
+    const data = await get(LI + "/api/player/autocomplete?object=true&term=" + enc(t));
+    for (const u of data.result) found.set(u.id, { site: "lichess", name: u.name, title: u.title });
+    if (found.size >= 8) break;
+  }
+  return [...found.values()];
+}
+
+// Chess.com has no public search, so build likely usernames and check which exist.
+let titledNames;
+async function titledPlayers() {
+  if (!titledNames) {
+    const titles = ["GM", "WGM", "IM", "WIM", "FM", "WFM", "NM", "WNM", "CM", "WCM"];
+    const lists = await Promise.allSettled(titles.map(t => get(CC + "/titled/" + t)));
+    const names = lists.flatMap(r => r.status === "fulfilled" ? r.value.players : []);
+    if (!names.length) return [];
+    titledNames = names;
+  }
+  return titledNames;
+}
+
+async function searchChessCom(query, lichessNames, stillWanted) {
+  const q = query.toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  if (!q) return [];
+  const variants = [q, q.replace(/[_-]/g, ""), q.replace(/\d+$/, "")];
+  const titled = (await titledPlayers())
+    .map(n => [n, score(query, n)])
+    .filter(x => x[1] >= 55)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(x => x[0]);
+  const candidates = [...new Set([...variants, ...titled, ...lichessNames.map(n => n.toLowerCase())])]
+    .filter(n => n.length >= 3)
+    .slice(0, 14);
+
+  const found = [];
+  let failure;
+  for (const name of candidates) {
+    if (!stillWanted()) return [];
+    try {
+      const p = await get(CC + "/player/" + enc(name));
+      found.push({ site: "chesscom", name: p.url.split("/").pop(), title: p.title, avatar: p.avatar });
+    } catch (e) {
+      if (e.message !== "Not found") failure = e;
+    }
+  }
+  if (!found.length && failure) throw failure;
+  return found;
+}
+
+let latest = 0;
+let results = [];
+
+function showResults(query) {
+  results.sort((a, b) => score(query, b.name) - score(query, a.name) || a.site.localeCompare(b.site));
+  $("results").replaceChildren(...results.map(r => {
+    const card = el("button", "card");
+    let pic;
+    if (r.avatar) { pic = el("img", "pic"); pic.src = r.avatar; pic.alt = ""; }
+    else pic = el("div", "pic", r.name[0].toUpperCase());
+    const info = el("div");
+    info.append(
+      nameNode(r.title, r.name),
+      el("span", "badge " + r.site, r.site === "chesscom" ? "Chess.com account" : "Lichess account")
+    );
+    card.append(pic, info);
+    card.addEventListener("click", () => openAccount(r));
+    return card;
+  }));
+}
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const query = $("user").value.trim();
+  if (!query) return;
+  const search = ++latest;
+  const stillWanted = () => search === latest;
+  const problems = [];
+  results = [];
+  cache.clear();
+  openName = null;
+  $("results").replaceChildren();
+  $("detail").hidden = true;
+  $("results").hidden = false;
+  $("status").textContent = "Searching both sites...";
+
+  const add = list => {
+    if (!stillWanted()) return;
+    results.push(...list);
+    showResults(query);
+  };
+  let lichess = [];
+  try {
+    lichess = await searchLichess(query);
+    add(lichess);
+  } catch (e) {
+    if (e.message !== "Not found") problems.push("Lichess: " + e.message);
+  }
+  try {
+    const names = [...lichess].sort((a, b) => score(query, b.name) - score(query, a.name)).slice(0, 5).map(r => r.name);
+    add(await searchChessCom(query, names, stillWanted));
+  } catch (e) {
+    problems.push("Chess.com: " + e.message);
+  }
+  if (!stillWanted()) return;
+  $("status").textContent = [results.length ? results.length + " accounts, closest first" : "No accounts found", ...problems].join(". ");
+});
+
+/* ---------- Account details ---------- */
+
+const TIME_KEY = /^(date|joined|last_online|last_activity|createdAt|seenAt|created|end_time|start_time|finish_time|move_by|lastMoveAt|startsAt|finishesAt|publish_time|updatedAt|from|to)$|At$|_time$/;
+
+function format(key, value) {
+  if (typeof value === "string" && /^https?:\/\//.test(value)) {
+    const a = el("a", "", value);
+    a.href = value; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+  if (typeof value === "number" && TIME_KEY.test(key) && value > 1e8) {
+    return document.createTextNode(new Date(value > 1e11 ? value : value * 1000).toLocaleString());
+  }
+  return document.createTextNode(String(value));
+}
+
+// Shows every field in any response, so nothing is left out.
+function tree(data) {
+  const box = el("div");
+  const entries = Array.isArray(data) ? data.map((v, i) => [String(i + 1), v]) : Object.entries(data);
+  if (!entries.length) box.append(el("div", "muted", "Nothing here"));
+  let shown = 0;
+  const more = el("button", "", "Show more");
+  const page = () => {
+    for (const [key, value] of entries.slice(shown, shown + 50)) {
+      if (value !== null && typeof value === "object") {
+        const d = el("details");
+        const label = value.name || value.title || value.url || "";
+        d.append(el("summary", "", key + (typeof label === "string" && label ? " - " + label : "")));
+        d.addEventListener("toggle", () => { if (d.open && d.children.length === 1) d.append(tree(value)); });
+        box.insertBefore(d, more.parentNode ? more : null);
+      } else {
+        const row = el("div", "row");
+        const val = el("div", "val");
+        val.append(format(key, value));
+        row.append(el("div", "key", key), val);
+        box.insertBefore(row, more.parentNode ? more : null);
+      }
+    }
+    shown += 50;
+    if (shown >= entries.length) more.remove();
+  };
+  if (entries.length > 50) { box.append(more); more.addEventListener("click", page); }
+  page();
+  return box;
+}
+
+let collected = {};
+
+function section(parent, title, load, openNow) {
+  const d = el("details");
+  const body = el("div");
+  d.append(el("summary", "", title), body);
+  parent.append(d);
+  let state = "idle";
+  const run = async () => {
+    if (state !== "idle") return;
+    state = "loading";
+    body.replaceChildren(el("div", "muted", "Loading..."));
+    const store = collected;
+    try {
+      const data = await load();
+      store[title] = data;
+      body.replaceChildren(data && typeof data === "object" ? tree(data) : el("div", "muted", data ? String(data) : "Nothing here"));
+      state = "done";
+    } catch (e) {
+      const retry = el("button", "", "Retry");
+      retry.addEventListener("click", run);
+      body.replaceChildren(el("div", "muted", e.message), retry);
+      state = "idle";
+    }
+  };
+  d.addEventListener("toggle", () => { if (d.open) run(); });
+  if (openNow) d.open = true;
+  return run;
+}
+
+function chessComSections(parent, name) {
+  const base = CC + "/player/" + enc(name.toLowerCase());
+  const loaders = [
+    section(parent, "Profile", () => get(base), true),
+    section(parent, "Ratings and stats", () => get(base + "/stats"), true),
+    section(parent, "Country", async () => {
+      const p = await get(base);
+      return p.country ? get(p.country) : null;
+    }),
+    section(parent, "Online status", () => get(base + "/is-online")),
+    section(parent, "Clubs", () => get(base + "/clubs")),
+    section(parent, "Team matches", () => get(base + "/matches")),
+    section(parent, "Tournaments", () => get(base + "/tournaments")),
+    section(parent, "Current daily games", () => get(base + "/games")),
+    section(parent, "Daily games to move", () => get(base + "/games/to-move"))
+  ];
+  loaders.push(section(parent, "Game history by month", async () => {
+    const { archives } = await get(base + "/games/archives");
+    const months = el("div");
+    [...archives].reverse().forEach(url => {
+      section(months, "Games " + url.split("/").slice(-2).join("-"), async () => (await get(url)).games);
+    });
+    parent.append(months);
+    return { "months with games": archives.length, note: "Each month is listed below this section" };
+  }));
+  return loaders;
+}
+
+function lichessSections(parent, name) {
+  const user = enc(name);
+  const api = LI + "/api";
+  let profile;
+  const loadProfile = async () => profile || (profile = await get(api + "/user/" + user + "?trophies=true&rank=true&fideId=true"));
+  const loaders = [
+    section(parent, "Profile, ratings and totals", loadProfile, true),
+    section(parent, "Online status", () => get(api + "/users/status?withGameMetas=true&withSignal=true&ids=" + user)),
+    section(parent, "Rating history (month is 0-11)", async () => {
+      const history = await get(api + "/user/" + user + "/rating-history");
+      return Object.fromEntries(history.map(h => [h.name, h.points.map(p => p[0] + "/" + (p[1] + 1) + "/" + p[2] + ": " + p[3])]));
+    }),
+    section(parent, "Detailed stats per mode", async () => {
+      const skip = ["puzzle", "storm", "racer", "streak"];
+      const perfs = Object.entries((await loadProfile()).perfs || {}).filter(([k, v]) => v.games && !skip.includes(k));
+      const out = {};
+      for (const [key] of perfs) out[key] = await get(api + "/user/" + user + "/perf/" + key);
+      return out;
+    }),
+    section(parent, "Recent activity", () => get(api + "/user/" + user + "/activity")),
+    section(parent, "Current or latest game", () => get(api + "/user/" + user + "/current-game?opening=true&clocks=true")),
+    section(parent, "Recent games (latest 50)", () => get(api + "/games/user/" + user + "?max=50&opening=true&clocks=true&evals=true&accuracy=true&pgnInJson=true", "application/x-ndjson")),
+    section(parent, "Teams", () => get(api + "/team/of/" + user)),
+    section(parent, "Studies", () => get(api + "/study/by/" + user, "application/x-ndjson")),
+    section(parent, "Tournaments created", () => get(api + "/user/" + user + "/tournament/created?nb=50", "application/x-ndjson")),
+    section(parent, "Tournaments played", () => get(api + "/user/" + user + "/tournament/played?nb=50", "application/x-ndjson"))
+  ];
+  return loaders;
+}
+
+let openName = null;
+
+function openAccount(account) {
+  const key = account.site + ":" + account.name;
+  if (openName !== key) { collected = {}; openName = key; }
+  current = account;
+  const detail = $("detail");
+  detail.replaceChildren();
+  detail.hidden = false;
+  $("results").hidden = true;
+
+  const tools = el("div", "tools");
+  const back = el("button", "", "Back to results");
+  const all = el("button", "", "Load everything");
+  const save = el("button", "", "Download JSON");
+  tools.append(back, all, save);
+  all.hidden = view !== "data";
+
+  const head = el("div");
+  head.append(
+    nameNode(account.title, account.name, "name big"),
+    el("span", "badge " + account.site, account.site === "chesscom" ? "Chess.com account" : "Lichess account")
+  );
+  const list = el("div");
+  let loaders = [];
+  if (view === "data") {
+    detail.append(tools, head, el("p", "muted", "Tap a section to load it."), list);
+    loaders = account.site === "chesscom" ? chessComSections(list, account.name) : lichessSections(list, account.name);
+  } else {
+    detail.append(tools, list);
+    renderProfile(list, account);
+  }
+
+  back.addEventListener("click", () => { detail.hidden = true; $("results").hidden = false; });
+  all.addEventListener("click", async () => {
+    all.disabled = true;
+    all.textContent = "Loading...";
+    for (const load of loaders) await load();
+    all.disabled = false;
+    all.textContent = "Load everything";
+  });
+  save.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ site: account.site, username: account.name, data: collected }, null, 2)], { type: "application/json" });
+    const a = el("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = account.name + "_" + account.site + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+}
+
+/* ---------- Profile view ---------- */
+
+const when = v => v ? new Date(v > 1e11 ? v : v * 1000).toLocaleDateString() : "-";
+const flag = code => /^[A-Z]{2}$/.test(code || "") && !code.startsWith("X") ? String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt(0))) + " " : "";
+const words = s => s.replace(/^chess_/, "").replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^\w/, c => c.toUpperCase());
+
+async function pull(label, url, type) {
+  const store = collected;
+  const data = await get(url, type);
+  store[label] = data;
+  return data;
+}
+
+function link(text, href) {
+  if (!/^https?:\/\//.test(href || "")) return el("span", "", text);
+  const a = el("a", "", text);
+  a.href = href; a.target = "_blank"; a.rel = "noopener";
+  return a;
+}
+
+function panel(parent, title) {
+  const box = el("div", "panel");
+  if (title) box.append(el("h3", "", title));
+  parent.append(box);
+  return box;
+}
+
+async function fill(box, job) {
+  const note = el("div", "muted", "Loading...");
+  box.append(note);
+  try { await job(); note.remove(); }
+  catch (e) {
+    const retry = el("button", "", "Retry");
+    retry.addEventListener("click", () => { retry.remove(); note.remove(); fill(box, job); });
+    note.textContent = e.message;
+    box.append(retry);
+  }
+}
+
+function pair(label, value, className) {
+  const node = el("div", className);
+  node.append(el("b", "", String(value)), el("span", "", label));
+  return node;
+}
+
+function item(parent, main, sub, lead) {
+  const row = el("div", "item");
+  const grow = el("div", "grow");
+  grow.append(main);
+  if (sub) grow.append(el("div", "muted", sub));
+  if (lead) row.append(lead);
+  row.append(grow);
+  parent.append(row);
+}
+
+function hero(parent, info) {
+  const box = panel(parent);
+  box.classList.add("hero");
+  let pic;
+  if (info.avatar) { pic = el("img", "pic"); pic.src = info.avatar; pic.alt = ""; }
+  else pic = el("div", "pic", info.name[0].toUpperCase());
+  const side = el("div", "hero-info");
+  side.append(nameNode(info.title, info.name, "name big"), el("span", "badge " + info.site, info.site === "chesscom" ? "Chess.com account" : "Lichess account"));
+  if (info.realName) side.append(el("div", "", info.realName));
+  if (info.place) side.append(el("div", "muted", info.place));
+  if (info.warning) side.append(el("span", "ttl", info.warning));
+  if (info.bio) side.append(el("div", "val", info.bio));
+  const facts = el("div", "facts");
+  info.facts.forEach(([label, value]) => facts.append(pair(label, value, "fact")));
+  side.append(facts);
+  (info.links || []).forEach(url => { const d = el("div"); d.append(link(url, url)); side.append(d); });
+  box.append(pic, side);
+}
+
+function tiles(parent, list) {
+  const grid = el("div", "tiles");
+  list.forEach(([label, value]) => grid.append(pair(label, value, "tile")));
+  parent.append(grid);
+}
+
+function tabs(parent, list) {
+  const bar = el("div", "tabs");
+  const pages = el("div");
+  parent.append(bar, pages);
+  list.forEach(([title, build], i) => {
+    const button = el("button", "", title);
+    let page;
+    button.addEventListener("click", () => {
+      if (!page) { page = el("div"); pages.append(page); build(page); }
+      [...pages.children].forEach(c => c.hidden = c !== page);
+      [...bar.children].forEach(c => c.classList.toggle("on", c === button));
+    });
+    bar.append(button);
+    if (i === 0) button.click();
+  });
+}
+
+function gameRow(parent, g) {
+  const res = el("div", "res " + g.result.toLowerCase(), g.result);
+  const main = el("div");
+  if (g.title) main.append(el("span", "ttl", g.title));
+  main.append(link(g.opponent + (g.rating ? " (" + g.rating + ")" : ""), g.url));
+  item(parent, main, [g.color, g.mode, g.how, g.accuracy ? "accuracy " + g.accuracy : "", when(g.time)].filter(Boolean).join(" · "), res);
+}
+
+function wld(box, win, draw, loss) {
+  const total = win + draw + loss;
+  if (!total) return;
+  const bar = el("div", "bar");
+  [win, draw, loss].forEach(n => { const i = el("i"); i.style.width = (n / total * 100) + "%"; bar.append(i); });
+  box.append(bar, el("div", "muted", win + " won · " + draw + " drawn · " + loss + " lost"));
+}
+
+function renderProfile(parent, account) {
+  const holder = el("div");
+  parent.append(holder);
+  const build = account.site === "chesscom" ? chessComProfile : lichessProfile;
+  fill(holder, () => build(holder, account.name));
+}
+
+// Every raw section stays reachable, so this view loses nothing.
+const everything = make => ["All data", page => make(page)];
+
+async function chessComProfile(parent, name) {
+  const base = CC + "/player/" + enc(name.toLowerCase());
+  const optional = promise => promise.catch(() => null);
+  const p = await pull("Profile", base);
+  const [stats, country, online] = await Promise.all([
+    optional(pull("Ratings and stats", base + "/stats")),
+    p.country ? optional(pull("Country", p.country)) : null,
+    optional(pull("Online status", base + "/is-online"))
+  ]);
+  const s = stats || {};
+  const modes = Object.keys(s).filter(k => s[k] && s[k].last);
+
+  hero(parent, {
+    site: "chesscom", name, title: p.title, avatar: p.avatar, realName: p.name,
+    place: [country ? flag(country.code) + country.name : "", p.location].filter(Boolean).join(" · "),
+    warning: (p.status || "").startsWith("closed") ? words(p.status.replace(":", ": ")) : "",
+    facts: [
+      ["Joined", when(p.joined)],
+      ["Last online", online && online.online ? "Online now" : when(p.last_online)],
+      ["Followers", p.followers ?? "-"],
+      ["Membership", p.status || "-"],
+      ["FIDE", p.fide || s.fide || "-"]
+    ],
+    links: [p.url, p.twitch_url].filter(Boolean)
+  });
+
+  const top = modes.map(k => [words(k), s[k].last.rating]);
+  if (s.tactics?.highest) top.push(["Puzzles (best)", s.tactics.highest.rating]);
+  if (s.puzzle_rush?.best) top.push(["Puzzle Rush", s.puzzle_rush.best.score]);
+  tiles(parent, top);
+
+  const games = (page, limit) => {
+    const box = panel(page, limit ? "Recent games" : "Games");
+    fill(box, async () => {
+      const { archives } = await pull("Game months", base + "/games/archives");
+      let index = archives.length - 1;
+      const older = el("button", "", "Load older month");
+      const month = async () => {
+        if (index < 0) return;
+        const url = archives[index];
+        const data = await pull("Games " + url.split("/").slice(-2).join("-"), url);
+        index--;
+        [...data.games].reverse().slice(0, limit || Infinity).forEach(g => {
+          const side = g.white.username.toLowerCase() === name.toLowerCase() ? "white" : "black";
+          const other = side === "white" ? "black" : "white";
+          const how = g[side].result;
+          const draws = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
+          gameRow(box, {
+            result: how === "win" ? "Win" : draws.includes(how) ? "Draw" : "Loss",
+            how: how === "win" ? g[other].result : how,
+            opponent: g[other].username, rating: g[other].rating, url: g.url,
+            color: words(side), mode: g.time_class, accuracy: g.accuracies?.[side], time: g.end_time
+          });
+        });
+        if (!limit) { box.append(older); older.hidden = index < 0; }
+      };
+      older.addEventListener("click", async () => { older.disabled = true; older.remove(); await fill(box, month); older.disabled = false; });
+      if (index < 0) box.append(el("div", "muted", "No games"));
+      await month();
+    });
+  };
+
+  tabs(parent, [
+    ["Overview", page => games(page, 10)],
+    ["Games", page => games(page)],
+    ["Stats", page => {
+      modes.forEach(k => {
+        const m = s[k], box = panel(page, words(k));
+        tiles(box, [["Current", m.last.rating], ["Best", m.best?.rating ?? "-"], ["Deviation", m.last.rd ?? "-"]]);
+        if (m.record) wld(box, m.record.win, m.record.draw, m.record.loss);
+        if (m.best?.game) box.append(link("Best win", m.best.game));
+        if (m.tournament) box.append(el("div", "muted", "Tournaments: " + m.tournament.count + ", best finish " + (m.tournament.highest_finish ?? "-")));
+      });
+      if (!modes.length) panel(page).append(el("div", "muted", "No rated games"));
+    }],
+    ["Clubs", page => {
+      const box = panel(page, "Clubs");
+      fill(box, async () => {
+        const { clubs } = await pull("Clubs", base + "/clubs");
+        clubs.forEach(c => {
+          const icon = el("img");
+          icon.src = c.icon || ""; icon.alt = ""; icon.hidden = !c.icon;
+          item(box, link(c.name, c.url), "Joined " + when(c.joined), icon);
+        });
+        if (!clubs.length) box.append(el("div", "muted", "No clubs"));
+      });
+    }],
+    ["Tournaments", page => {
+      const box = panel(page, "Tournaments");
+      fill(box, async () => {
+        const t = await pull("Tournaments", base + "/tournaments");
+        const list = [...(t.in_progress || []), ...(t.registered || []), ...[...(t.finished || [])].reverse()];
+        list.slice(0, 100).forEach(x => {
+          const web = [x["@id"], x.url].find(u => u && u.startsWith("https://www.")) || x.url;
+          const detail = x.wins !== undefined ? x.wins + "W " + x.draws + "D " + x.losses + "L, place " + x.placement + " of " + x.total_players : x.status;
+          item(box, link(web.split("/").pop(), web), detail);
+        });
+        if (!list.length) box.append(el("div", "muted", "No tournaments"));
+      });
+    }],
+    everything(page => chessComSections(page, name))
+  ]);
+}
+
+function spark(points) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "spark");
+  svg.setAttribute("viewBox", "0 0 300 60");
+  svg.setAttribute("preserveAspectRatio", "none");
+  const xs = points.map(p => Date.UTC(p[0], p[1], p[2])), ys = points.map(p => p[3]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", xs.map((x, i) => ((x - x0) / (x1 - x0 || 1) * 300) + "," + (56 - (ys[i] - y0) / (y1 - y0 || 1) * 52)).join(" "));
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", "#4f7cff");
+  line.setAttribute("stroke-width", "2");
+  svg.append(line);
+  return svg;
+}
+
+async function lichessProfile(parent, name) {
+  const user = enc(name), api = LI + "/api";
+  const u = await pull("Profile, ratings and totals", api + "/user/" + user + "?trophies=true&rank=true&fideId=true");
+  const status = await pull("Online status", api + "/users/status?withGameMetas=true&withSignal=true&ids=" + user).catch(() => null);
+  if (u.disabled) {
+    hero(parent, { site: "lichess", name: u.username || name, warning: "Account closed", facts: [] });
+    return;
+  }
+  const info = u.profile || {};
+  const perfs = Object.entries(u.perfs || {}).filter(([, v]) => v.games || v.runs);
+
+  hero(parent, {
+    site: "lichess", name: u.username, title: u.title, realName: info.realName,
+    place: [flag(info.flag) || info.flag, info.location].filter(Boolean).join(" · "),
+    warning: u.tosViolation ? "Marked for breaking the rules" : "",
+    bio: info.bio,
+    facts: [
+      ["Joined", when(u.createdAt)],
+      ["Last seen", status?.[0]?.online ? "Online now" : when(u.seenAt)],
+      ["Games", u.count?.all ?? "-"],
+      ["Hours played", u.playTime ? Math.round(u.playTime.total / 3600) : "-"],
+      ["Patron", u.patron ? "Yes" : "No"],
+      ...["fide", "uscf", "ecf", "cfc", "rcf", "dsb"].filter(k => info[k + "Rating"]).map(k => [k.toUpperCase(), info[k + "Rating"]])
+    ],
+    links: [u.url, u.playing, ...(info.links || "").split(/\s+/)].filter(x => /^https?:/.test(x || ""))
+  });
+
+  tiles(parent, perfs.map(([k, v]) => [words(k), v.rating ?? v.score]));
+
+  const games = (page, limit) => {
+    const box = panel(page, limit ? "Recent games" : "Games");
+    let until = "";
+    const older = el("button", "", "Load older games");
+    const batch = async () => {
+      const size = limit || 30;
+      const list = await pull("Games" + (until ? " before " + until : ""), api + "/games/user/" + user + "?max=" + size + "&opening=true&accuracy=true" + (until ? "&until=" + until : ""), "application/x-ndjson");
+      list.forEach(g => {
+        const side = g.players.white.user?.name?.toLowerCase() === name.toLowerCase() ? "white" : "black";
+        const other = side === "white" ? "black" : "white";
+        const o = g.players[other];
+        gameRow(box, {
+          result: !g.winner ? "Draw" : g.winner === side ? "Win" : "Loss",
+          how: g.status, title: o.user?.title,
+          opponent: o.user?.name || (o.aiLevel ? "Stockfish level " + o.aiLevel : "Anonymous"),
+          rating: o.rating, url: LI + "/" + g.id, color: words(side), mode: g.speed,
+          accuracy: g.players[side].analysis?.accuracy, time: g.createdAt
+        });
+      });
+      if (!list.length && !until) box.append(el("div", "muted", "No games"));
+      if (!limit && list.length === size) { until = list[list.length - 1].createdAt - 1; box.append(older); }
+    };
+    older.addEventListener("click", () => { older.remove(); fill(box, batch); });
+    fill(box, batch);
+  };
+
+  const tournaments = (page, title, path) => {
+    const box = panel(page, title);
+    fill(box, async () => {
+      const list = await pull(title, api + "/user/" + user + "/tournament/" + path + "?nb=50", "application/x-ndjson");
+      list.forEach(x => {
+        const t = x.tournament || x;
+        item(box, link(t.fullName || t.id, LI + "/tournament/" + t.id), [when(t.startsAt), x.player?.rank ? "place " + x.player.rank : ""].filter(Boolean).join(" · "));
+      });
+      if (!list.length) box.append(el("div", "muted", "None"));
+    });
+  };
+
+  tabs(parent, [
+    ["Overview", page => {
+      if (u.count) {
+        const box = panel(page, "Record");
+        wld(box, u.count.win, u.count.draw, u.count.loss);
+      }
+      if (u.trophies?.length) {
+        const box = panel(page, "Trophies");
+        u.trophies.forEach(t => item(box, el("div", "", t.name || t.type), t.date ? when(t.date) : ""));
+      }
+      games(page, 10);
+    }],
+    ["Games", page => games(page)],
+    ["Stats", page => fill(page, async () => {
+      const history = await pull("Rating history", api + "/user/" + user + "/rating-history").catch(() => []);
+      perfs.forEach(([k, v]) => {
+        const box = panel(page, words(k));
+        tiles(box, v.runs ? [["Best score", v.score], ["Runs", v.runs]] : [["Rating", v.rating + (v.prov ? "?" : "")], ["Games", v.games], ["Recent change", v.prog ?? "-"], ["Deviation", v.rd ?? "-"], ...(v.rank ? [["Rank", v.rank]] : [])]);
+        const line = history.find(h => h.name.toLowerCase().replace(/[^a-z0-9]/g, "") === k.toLowerCase().replace(/[^a-z0-9]/g, ""));
+        if (line?.points.length > 1) box.append(spark(line.points));
+      });
+    })],
+    ["Teams", page => {
+      const box = panel(page, "Teams");
+      fill(box, async () => {
+        const teams = await pull("Teams", api + "/team/of/" + user);
+        teams.forEach(t => item(box, link(t.name, LI + "/team/" + t.id), t.nbMembers + " members"));
+        if (!teams.length) box.append(el("div", "muted", "No teams"));
+      });
+    }],
+    ["Tournaments", page => { tournaments(page, "Tournaments played", "played"); tournaments(page, "Tournaments created", "created"); }],
+    everything(page => lichessSections(page, name))
+  ]);
+}
+
+/* ---------- Settings ---------- */
+
+let view = "profile";
+let current;
+try { if (localStorage.getItem("view") === "data") view = "data"; } catch (e) {}
+
+document.querySelectorAll('input[name="view"]').forEach(radio => {
+  radio.checked = radio.value === view;
+  radio.addEventListener("change", () => {
+    view = radio.value;
+    try { localStorage.setItem("view", view); } catch (e) {}
+    $("settings").hidden = true;
+    $("gear").setAttribute("aria-expanded", "false");
+    if (!$("detail").hidden) openAccount(current);
+  });
+});
+
+$("gear").addEventListener("click", () => {
+  $("settings").hidden = !$("settings").hidden;
+  $("gear").setAttribute("aria-expanded", String(!$("settings").hidden));
+});
+</script>
+</body>
+</html>
